@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+// AppShell is a client component that renders Sidebar + TopBar
+import AppShell from "./components/AppShell";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,8 +29,12 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        {children}
+        {/* AppShell is a client component which includes Sidebar and TopBar */}
+        <AppShell>
+          {children}
+        </AppShell>
       </body>
     </html>
   );
 }
+ 
