@@ -8,9 +8,16 @@ import { supabase } from "../lib/supabaseClient";
 type Restaurant = {
   id: string;
   nom: string;
+  address: string;
   dateDebut: string;
   dateFin: string;
   email: string;
+  slug?: string;
+  logoUrl?: string;
+  coverImageUrl?: string;
+  phone?: string;
+  city?: string;
+  numberoftables?: string;
 };
 
 // Fonction pour générer un ID unique compatible partout
@@ -54,8 +61,15 @@ export default function RestaurantList() {
           id: r.id,
           nom: r.name, // Mapping 'name' de la DB vers 'nom' du composant
           email: r.email || "",
+          address: r.address || "",
           dateDebut: r.subscriptions?.[0]?.started_at?.split('T')[0] || "",
           dateFin: r.subscriptions?.[0]?.ends_at?.split('T')[0] || "",
+          slug: r.slug || "",
+          logoUrl: r.logo_url || "",
+          coverImageUrl: r.cover_image_url || "",
+          phone: r.phone || "",
+          city: r.city || "",
+          numberoftables: r.number_of_tables ? String(r.number_of_tables) : "",
         }));
         setRestaurants(mappedData);
       }
@@ -82,36 +96,81 @@ export default function RestaurantList() {
   }
 
   async function handleSave(data: any) {
+    const payload = {
+      name: data.nom,
+      email: data.email,
+      address: data.address,
+      slug: data.slug || (data.nom.toLowerCase().replace(/ /g, '-') + Date.now()),
+      logo_url: data.logoUrl,
+      cover_image_url: data.coverImageUrl,
+      phone: data.phone,
+      city: data.city,
+      number_of_tables: data.numberoftables ? parseInt(data.numberoftables) : null
+    };
+
     if (editingId) {
       // Mise à jour
       const { error } = await supabase
         .from('restaurants')
-        .update({ name: data.nom, email: data.email, address: "Adresse par défaut" }) // Ajoutez les champs manquants si nécessaire
+        .update(payload)
         .eq('id', editingId);
 
       if (!error) {
         // Rechargement simple ou mise à jour locale optimiste
-        setRestaurants(restaurants.map(r => r.id === editingId ? { ...r, nom: data.nom, email: data.email } : r));
+        setRestaurants(restaurants.map(r => r.id === editingId ? { 
+          ...r, 
+          nom: data.nom,
+          email: data.email,
+          address: data.address,
+          slug: payload.slug,
+          logoUrl: data.logoUrl,
+          coverImageUrl: data.coverImageUrl,
+          phone: data.phone,
+          city: data.city,
+          numberoftables: data.numberoftables
+        } : r));
+      } else {
+        console.error(error);
+        if (error.code === '23505') {
+          alert("Erreur : Le slug existe déjà. Veuillez en choisir un autre.");
+        } else {
+          alert("Erreur lors de la modification : " + error.message);
+        }
       }
     } else {
       // Création
       const { data: newResto, error } = await supabase
         .from('restaurants')
-        .insert([{ 
-          id: generateUUID(), // Ajout de l'ID obligatoire
-          name: data.nom, 
-          email: data.email, 
-          address: "Adresse par défaut", 
-          slug: data.nom.toLowerCase().replace(/ /g, '-') + Date.now() 
+        .insert([{
+          id: generateUUID(),
+          ...payload
         }])
         .select()
         .single();
 
-      if (!error && newResto) {
-        const newR: Restaurant = { id: newResto.id, nom: newResto.name, email: newResto.email, dateDebut: "", dateFin: "" };
-        setRestaurants([newR, ...restaurants]);
-      } else {
+      if (error) {
         console.error(error);
+        if (error.code === '23505') {
+          alert("Erreur : Le slug existe déjà. Veuillez en choisir un autre.");
+        } else {
+          alert("Erreur lors de l'ajout : " + error.message);
+        }
+      } else if (newResto) {
+        const newR: Restaurant = { 
+          id: newResto.id, 
+          nom: newResto.name, 
+          email: newResto.email, 
+          address: newResto.address, 
+          dateDebut: "", 
+          dateFin: "", 
+          slug: newResto.slug, 
+          logoUrl: newResto.logo_url, 
+          coverImageUrl: newResto.cover_image_url, 
+          phone: newResto.phone, 
+          city: newResto.city, 
+          numberoftables: newResto.number_of_tables ? String(newResto.number_of_tables) : ""
+        };
+        setRestaurants([newR, ...restaurants]);
       }
     }
   }
@@ -132,12 +191,18 @@ export default function RestaurantList() {
         </div>
       </div>
 
-      <div className="card-table">
-        <table className="table">
+      <div className="card-table" style={{ width: '100%', maxHeight: '75vh', overflow: 'auto' }}>
+        <table className="table" style={{ width: '100%', minWidth: '1400px' }}>
           <thead>
             <tr>
               <th>Nom</th>
+              <th>Slug</th>
+              <th>Logo</th>
+              <th>Cover</th>
               <th>Email</th>
+              <th>Téléphone</th>
+              <th>Tables</th>
+              <th>Adresse</th>
               <th>Début</th>
               <th>Fin</th>
               <th>Actions</th>
@@ -150,7 +215,25 @@ export default function RestaurantList() {
             ).map(r => (
               <tr key={r.id}>
                 <td>{r.nom}</td>
+                <td>{r.slug}</td>
+                <td>
+                  {r.logoUrl ? (
+                    <img src={r.logoUrl} alt="Logo" style={{width: 32, height: 32, objectFit: 'cover', borderRadius: 4}} />
+                  ) : (
+                    <span style={{color: '#999'}}>-</span>
+                  )}
+                </td>
+                <td>
+                  {r.coverImageUrl ? (
+                    <img src={r.coverImageUrl} alt="Cover" style={{width: 48, height: 32, objectFit: 'cover', borderRadius: 4}} />
+                  ) : (
+                    <span style={{color: '#999'}}>-</span>
+                  )}
+                </td>
                 <td>{r.email}</td>
+                <td>{r.phone}</td>
+                <td>{r.numberoftables}</td>
+                <td>{r.address}</td>
                 <td>{r.dateDebut}</td>
                 <td>{r.dateFin}</td>
                 <td className="actions">
@@ -170,6 +253,7 @@ export default function RestaurantList() {
           onClose={() => setShowModal(false)}
           onSave={(data)=>{ handleSave(data); setShowModal(false); }}
           initialData={modalInitial}
+          entityType="restaurant"
         />
       )}
 

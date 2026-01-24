@@ -11,6 +11,9 @@ type User = {
   dateDebut: string;
   dateFin: string;
   email: string;
+  phone?: string;
+  avatarUrl?: string;
+  role?: string;
 };
 
 export default function UserList() {
@@ -35,13 +38,14 @@ export default function UserList() {
         .from('users')
         .select('*');
 
-      if (error) {
-        console.error("Erreur chargement users:", error);
-      } else if (data) {
+      if (data) {
         const mappedUsers: User[] = data.map((u: any) => ({
           id: u.id,
           nom: u.name,
           email: u.email,
+          phone: u.phone || "",
+          avatarUrl: u.avatar_url || "",
+          role: u.role || "",
           dateDebut: u.created_at?.split('T')[0] || "", // Utilisation de created_at comme date de début
           dateFin: "" // Pas de date de fin explicite dans la table users standard
         }));
@@ -71,14 +75,22 @@ export default function UserList() {
   }
 
   async function handleSave(data: any) {
+    const payload = {
+      name: data.nom,
+      email: data.email,
+      phone: data.phone,
+      avatar_url: data.avatarUrl,
+      role: data.role
+    };
+
     if (editingId) {
       const { error } = await supabase
         .from('users')
-        .update({ name: data.nom, email: data.email })
+        .update(payload)
         .eq('id', editingId);
         
       if (!error) {
-        setUsers(users.map(u => u.id === editingId ? { ...u, nom: data.nom, email: data.email } : u));
+        setUsers(users.map(u => u.id === editingId ? { ...u, nom: data.nom, email: data.email, phone: data.phone, avatarUrl: data.avatarUrl, role: data.role } : u));
       }
     } else {
       // 1. Création de l'utilisateur via Supabase Auth
@@ -99,13 +111,16 @@ export default function UserList() {
       if (authData.user) {
         // 2. Insertion dans la table publique 'users' avec l'ID généré par Auth
         const newId = authData.user.id;
-        await supabase.from('users').insert([{ id: newId, name: data.nom, email: data.email }]);
+        await supabase.from('users').insert([{ id: newId, ...payload }]);
 
         // 3. Mise à jour de l'affichage
         const newU: User = {
           id: newId,
           nom: data.nom,
           email: data.email,
+          phone: data.phone,
+          avatarUrl: data.avatarUrl,
+          role: data.role,
           dateDebut: new Date().toISOString().split('T')[0],
           dateFin: ""
         };
@@ -122,12 +137,15 @@ export default function UserList() {
           <button onClick={handleAdd} className="btn btn-primary">Ajouter</button>
         </div>
       </div>
-      <div className="card-table">
-        <table className="table">
+      <div className="card-table" style={{ width: '100%', maxHeight: '75vh', overflow: 'auto' }}>
+        <table className="table" style={{ width: '100%', minWidth: '1000px' }}>
           <thead>
             <tr>
               <th>Nom</th>
               <th>Email</th>
+              <th>Téléphone</th>
+              <th>Avatar</th>
+              <th>Rôle</th>
               <th>Début</th>
               <th>Fin</th>
               <th>Actions</th>
@@ -141,6 +159,15 @@ export default function UserList() {
               <tr key={u.id}>
                 <td>{u.nom}</td>
                 <td>{u.email}</td>
+                <td>{u.phone}</td>
+                <td>
+                  {u.avatarUrl ? (
+                    <img src={u.avatarUrl} alt={u.nom} style={{width: 32, height: 32, borderRadius: '50%', objectFit: 'cover'}} />
+                  ) : (
+                    <span style={{color: '#999'}}>-</span>
+                  )}
+                </td>
+                <td>{u.role}</td>
                 <td>{u.dateDebut}</td>
                 <td>{u.dateFin}</td>
                 <td className="actions">
@@ -159,6 +186,7 @@ export default function UserList() {
           onClose={() => setShowModal(false)}
           onSave={(data)=>{ handleSave(data); setShowModal(false); }}
           initialData={modalInitial}
+          entityType="user"
         />
       )}
     </div>
